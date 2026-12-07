@@ -16,6 +16,26 @@ brigade context doctor
 brigade context import-issues
 ```
 
+## Local walkthrough
+
+With Brigade installed and its environment activated, this example creates a disposable Git repository, plans and builds a repo pack, then lists and shows that same pack. Every command targets the temporary repository rather than your current project. No network access or harness sync is needed.
+
+```bash
+export BRIGADE_EXTRAS=1
+target="$(mktemp -d "${TMPDIR:-/tmp}/brigade-context.XXXXXX")"
+git -C "$target" init -q
+printf '# Context demo\n' > "$target/README.md"
+
+brigade context plan --target "$target" --kind repo --json
+built="$(brigade context build --target "$target" --kind repo --json)"
+printf '%s\n' "$built"
+pack_id="$(printf '%s' "$built" | python -c 'import json, sys; print(json.load(sys.stdin)["pack_id"])')"
+brigade context list --target "$target" --json
+brigade context show "$pack_id" --target "$target" --json
+```
+
+The build output contains `pack_id`. The assignment above reads it directly instead of guessing its timestamp-based value. `list` reports `pack_count: 1` for the fresh repository; its entry and the `pack.pack_id` in `show` match the build's ID. The temporary repository and its pack remain at `$target` for inspection.
+
 Packs are written under `.brigade/context/packs/` and stay gitignored. A pack contains safe summaries and references, not raw private evidence.
 
 Pack contents include:

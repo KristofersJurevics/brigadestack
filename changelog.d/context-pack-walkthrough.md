@@ -1,0 +1,1 @@
+- Add a local context-pack walkthrough that builds, lists and shows the returned pack ID in a disposable Git repository.
