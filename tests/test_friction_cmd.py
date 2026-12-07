@@ -3,6 +3,8 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from brigade import cli
 from brigade import friction_cmd
 
@@ -876,3 +878,23 @@ def test_learnings_matching_plain_heading_after_resolved_entry_is_scanned(tmp_pa
     payload = _scan_learnings(tmp_path, monkeypatch, text)
     assert _hit_lines(payload) == [len(resolved.splitlines()) + 1]
     assert payload["rejected_noise"] == 1
+
+
+@pytest.mark.parametrize(
+    "flag,value",
+    [("--days", "0"), ("--days", "-1"), ("--max-files", "0"), ("--max-candidates", "0")],
+    ids=["days-zero", "days-negative", "max-files-zero", "max-candidates-zero"],
+)
+def test_friction_scan_rejects_invalid_limits_before_scanning(tmp_path, monkeypatch, capsys, flag, value):
+    def unexpected_scan(*args, **kwargs):
+        pytest.fail("invalid limits must not discover scan roots")
+
+    monkeypatch.setattr(friction_cmd, "_iter_source_roots", unexpected_scan)
+    code = cli.main(["friction", "scan", "--target", str(tmp_path), flag, value])
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert captured.err == f"error: {flag} must be a positive integer\n"
+    assert captured.out == ""
+    assert not (tmp_path / ".brigade" / "friction" / "latest.json").exists()
+    assert not (tmp_path / ".brigade" / "friction" / "latest.md").exists()
